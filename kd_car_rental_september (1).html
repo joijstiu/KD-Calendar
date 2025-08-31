@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>KD Car Rental - Calendar</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f8f9fa;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 10px;
+      margin: 0;
+      position: relative;
+      overflow-x: hidden;
+    }
+    body::before {
+      content: "KD Car Rental Calendar ";
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: repeating-linear-gradient(
+        -45deg,
+        rgba(0,0,0,0.05) 0,
+        rgba(0,0,0,0.05) 1px,
+        transparent 1px,
+        transparent 50px
+      );
+      font-size: 48px;
+      color: rgba(0,0,0,0.05);
+      pointer-events: none;
+      user-select: none;
+      z-index: 0;
+    }
+    .calendar-container {
+      width: 100%;
+      max-width: 700px;
+      position: relative;
+      z-index: 1;
+    }
+    .controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 10px 0;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .legend {
+      display: flex;
+      gap: 15px;
+      margin-bottom: 10px;
+      font-size: 14px;
+    }
+    .legend span {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .calendar {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(40px, 1fr));
+      gap: 5px;
+      width: 100%;
+    }
+    .day {
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      padding: 8px;
+      min-height: 70px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #fff;
+      cursor: pointer;
+      transition: background 0.3s;
+      font-size: 14px;
+    }
+    .day.booked {
+      background: #ffe0e0;
+      font-weight: bold;
+    }
+    .day.blocked {
+      background: #e0e0e0;
+      font-weight: bold;
+    }
+    .day.rest {
+      background: #e6f0ff;
+      font-style: italic;
+    }
+    .day.available {
+      background: #eaffea;
+    }
+    .day-label {
+      font-size: 12px;
+      color: #666;
+    }
+    .header {
+      font-weight: bold;
+      text-align: center;
+      font-size: 14px;
+    }
+    button, select {
+      padding: 10px 14px;
+      font-size: 16px;
+      border: none;
+      border-radius: 6px;
+      background: #007bff;
+      color: white;
+      cursor: pointer;
+    }
+    button:hover, select:hover {
+      background: #0056b3;
+    }
+    select {
+      background: #0069d9;
+    }
+    @media (max-width: 600px) {
+      body::before {
+        font-size: 28px;
+      }
+      .calendar {
+        grid-template-columns: repeat(7, minmax(35px, 1fr));
+        gap: 3px;
+      }
+      .day {
+        min-height: 55px;
+        font-size: 12px;
+        padding: 6px;
+      }
+      .day-label {
+        font-size: 10px;
+      }
+      button, select {
+        font-size: 14px;
+        padding: 8px 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="calendar-container">
+    <div class="controls">
+      <button id="prevBtn">Prev</button>
+      <select id="monthSelector">
+        <option value="7">August</option>
+        <option value="8">September</option>
+        <option value="9">October</option>
+        <option value="10">November</option>
+        <option value="11">December</option>
+      </select>
+      <button id="nextBtn">Next</button>
+    </div>
+
+    <div class="legend">
+      <span>🚗 Booked</span>
+      <span>⛔ Blocked</span>
+      <span>🛑 Rest</span>
+      <span>✅ Available</span>
+    </div>
+
+    <div class="calendar" id="calendar"></div>
+
+    <div style="margin-top: 10px;">
+      <button id="saveBtn">Save</button>
+    </div>
+  </div>
+
+  <script>
+    const calendar = document.getElementById("calendar");
+    const saveBtn = document.getElementById("saveBtn");
+    const monthSelector = document.getElementById("monthSelector");
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+
+    const year = new Date().getFullYear();
+    let currentMonth = 7; // Start August
+
+    let dayStatus = {}; // Store statuses by month+day
+
+    // Weekday headers
+    const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+    function renderCalendar(month) {
+      calendar.innerHTML = "";
+
+      weekdays.forEach(d => {
+        const div = document.createElement("div");
+        div.classList.add("header");
+        div.textContent = d;
+        calendar.appendChild(div);
+      });
+
+      const firstDay = new Date(year, month, 1);
+      const lastDay = new Date(year, month + 1, 0);
+
+      for (let i = 0; i < firstDay.getDay(); i++) {
+        const empty = document.createElement("div");
+        calendar.appendChild(empty);
+      }
+
+      for (let day = 1; day <= lastDay.getDate(); day++) {
+        const div = document.createElement("div");
+        div.classList.add("day");
+
+        function renderDay(status) {
+          dayStatus[`${month}-${day}`] = status;
+          if (status === "booked") {
+            div.className = "day booked";
+            div.innerHTML = `<strong>${day}</strong><div class="day-label">🚗 Booked</div>`;
+          } else if (status === "blocked") {
+            div.className = "day blocked";
+            div.innerHTML = `<strong>${day}</strong><div class="day-label">⛔ Blocked</div>`;
+          } else if (status === "rest") {
+            div.className = "day rest";
+            div.innerHTML = `<strong>${day}</strong><div class="day-label">🛑 Rest</div>`;
+          } else {
+            div.className = "day available";
+            div.innerHTML = `<strong>${day}</strong><div class="day-label">✅ Available</div>`;
+          }
+        }
+
+        // Load saved or default to available
+        renderDay(dayStatus[`${month}-${day}`] || "available");
+
+        div.addEventListener("click", () => {
+          const current = dayStatus[`${month}-${day}`] || "available";
+          if (current === "available") renderDay("booked");
+          else if (current === "booked") renderDay("blocked");
+          else if (current === "blocked") renderDay("rest");
+          else renderDay("available");
+        });
+
+        calendar.appendChild(div);
+      }
+
+      monthSelector.value = month;
+    }
+
+    saveBtn.addEventListener("click", () => {
+      localStorage.setItem("calendarStatus", JSON.stringify(dayStatus));
+      alert("Calendar saved!");
+    });
+
+    function loadCalendar() {
+      const saved = JSON.parse(localStorage.getItem("calendarStatus"));
+      if (saved) dayStatus = saved;
+      renderCalendar(currentMonth);
+    }
+
+    monthSelector.addEventListener("change", e => {
+      currentMonth = parseInt(e.target.value);
+      renderCalendar(currentMonth);
+    });
+
+    prevBtn.addEventListener("click", () => {
+      if (currentMonth > 7) {
+        currentMonth--;
+      } else {
+        currentMonth = 11;
+      }
+      renderCalendar(currentMonth);
+    });
+
+    nextBtn.addEventListener("click", () => {
+      if (currentMonth < 11) {
+        currentMonth++;
+      } else {
+        currentMonth = 7;
+      }
+      renderCalendar(currentMonth);
+    });
+
+    window.addEventListener("load", () => {
+      loadCalendar();
+    });
+  </script>
+</body>
+</html>
